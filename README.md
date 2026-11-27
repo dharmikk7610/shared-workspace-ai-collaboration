@@ -336,7 +336,24 @@ cd e2e && npm install && npx playwright install chromium
 APP_URL=http://localhost:5173 node browser-test.mjs
 ```
 
-Last completed run: **8/11 passed**. Passing: UI registration and persistent login after refresh, workspace creation and invites, document creation, two users with presence avatars, live propagation (typing visible in the second browser in under 100 ms), AI rewrite of section 2 while a human edits the same section, viewer read-only (UI and server), and the workspace page. The 3 failures (TEST 6, 9, 11) were in the test's text comparison, not the app. Each failure log showed the same document content in both browsers; the only difference came from the collaborator caret labels and whitespace inside `.tiptap`. The comparison has since been fixed to strip carets and normalise whitespace, but that run was interrupted before it finished, so those three are **not yet re-verified in the browser**. The backend suite covers the same behaviour (convergence, AI apply preserving human edits, restart recovery) and passes 13/13.
+Result of the last run: **11/11 passed, no browser console errors.** The run used the real OpenRouter model (`baidu/ernie-5.5-flash-preview:free`), which answered in about 3 seconds.
+
+| # | Scenario (real UI, three browser sessions) | Result |
+| --- | --- | --- |
+| 1 | Register, persistent login after refresh, login error message | ✅ |
+| 2 | Create workspace, invite an editor and a viewer | ✅ |
+| 3 | Create a document | ✅ |
+| 4 | Two authorized users open the same document; presence avatars | ✅ |
+| 5 | Typing in browser one appears in browser two (≈20–70 ms locally) | ✅ |
+| 6 | Simultaneous typing (including in the same paragraph) converges | ✅ |
+| 7+8 | AI rewrites section 2 while a human edits a paragraph of that section | ✅ |
+| 9 | Applying the AI result keeps the human edit (conflict kept, untouched paragraph rewritten) | ✅ |
+| 10 | Viewer sees live updates but cannot edit (contenteditable off, server drops writes, no AI form) | ✅ |
+| 11 | Fresh session after reload gets identical content from the server | ✅ |
+
+Example from that run: the untouched paragraph became *"The login page must be resolved before release."*, while the paragraph Alice edited during the AI request stayed exactly *"we gonna ship stuff soon and its kinda exciting (alice: confirmed for June 3)"*.
+
+**Bug caught by the browser test and fixed:** refreshing the page logged the user out, because a React effect returned `logout` as its cleanup function.
 
 ## 15. Screenshots
 
@@ -344,11 +361,10 @@ Captured automatically by the browser test (`docs/screenshots/`):
 
 | | |
 | --- | --- |
-| ![Register](docs/screenshots/01-register.png) | ![Workspace](docs/screenshots/09-workspace.png) |
-| ![AI working](docs/screenshots/04-ai-working.png) | ![AI proposal review](docs/screenshots/05-ai-proposal-review.png) |
-| ![Viewer read-only](docs/screenshots/07-viewer-readonly.png) | ![Login error](docs/screenshots/02-login-error.png) |
-
-Re-running `e2e/browser-test.mjs` regenerates these and adds the two-user editor, AI-applied and dashboard screenshots.
+| ![Register](docs/screenshots/01-register.png) | ![Dashboard](docs/screenshots/08-dashboard.png) |
+| ![Workspace](docs/screenshots/09-workspace.png) | ![Two users editing](docs/screenshots/03-editor-two-users.png) |
+| ![AI working](docs/screenshots/04-ai-working.png) | ![AI proposal review with conflict](docs/screenshots/05-ai-proposal-review.png) |
+| ![AI safe changes applied](docs/screenshots/06-ai-applied.png) | ![Viewer read-only](docs/screenshots/07-viewer-readonly.png) |
 
 ---
 
