@@ -218,6 +218,27 @@ cd frontend
 npm run dev
 ```
 
+### Demo data (optional)
+
+```bash
+cd backend
+npm run seed
+```
+
+This loads ready-made demo content. It is safe to re-run: it only deletes and recreates accounts on the `@demo.cowrite.dev` domain and never touches real accounts.
+
+| Login (password `Demo@1234`) | Role highlights |
+| --- | --- |
+| `aarav@demo.cowrite.dev` — Aarav Shah | Owner of *Product Launch 2026*, editor in *Engineering Handbook*, **viewer** in *Customer Research* |
+| `priya@demo.cowrite.dev` — Priya Patel | Owner of *Engineering Handbook*, editor in *Product Launch 2026* |
+| `rahul@demo.cowrite.dev` — Rahul Mehta | Editor in *Product Launch 2026*, **viewer** in *Engineering Handbook* |
+| `sneha@demo.cowrite.dev` — Sneha Iyer | Owner of *Customer Research*, **viewer** in *Product Launch 2026* |
+| `vikram@demo.cowrite.dev` — Vikram Rao | Editor in *Engineering Handbook* and *Customer Research* |
+
+It creates 3 workspaces and 8 documents with real rich text (headings, bold/italic, lists, quotes), stored as Yjs snapshots exactly like the editor saves them. The *Launch Brief* document also has AI history: one applied proposal, one rejected proposal, and one **open conflict proposal** (2 safe changes, 1 conflict with a human edit). Use that open proposal to demo the review flow.
+
+### Manual demo
+
 Open the app, register two accounts (e.g. one in a normal and one in a private window), create a workspace with the first, invite the second as **Editor**, and open the same document in both windows.
 
 Health check: `GET http://localhost:5000/api/health` → database status, collaboration URL and the active AI provider.
@@ -365,6 +386,7 @@ Captured automatically by the browser test (`docs/screenshots/`):
 | ![Workspace](docs/screenshots/09-workspace.png) | ![Two users editing](docs/screenshots/03-editor-two-users.png) |
 | ![AI working](docs/screenshots/04-ai-working.png) | ![AI proposal review with conflict](docs/screenshots/05-ai-proposal-review.png) |
 | ![AI safe changes applied](docs/screenshots/06-ai-applied.png) | ![Viewer read-only](docs/screenshots/07-viewer-readonly.png) |
+| ![Demo data dashboard](docs/screenshots/10-demo-dashboard.png) | ![Demo Launch Brief with open AI conflict](docs/screenshots/11-demo-launch-brief.png) |
 
 ---
 
