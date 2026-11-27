@@ -1,0 +1,134 @@
+// Prisma schema for the Shared Workspace for Humans and AI Agents.
+// Collaborative content lives in Yjs binary snapshots (DocumentSnapshot);
+// relational tables hold users, workspaces, membership, document metadata and AI edits.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum AIEditStatus {
+  PENDING // AI is working, or the proposal is ready and waiting for review
+  APPLIED // safe changes were merged into the live document
+  CONFLICT // AI change overlaps with human edits; needs human review
+  REJECTED // a human rejected the proposal
+  FAILED // the AI provider failed to produce a usable answer
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String   @db.VarChar(80)
+  email     String   @unique @db.VarChar(160)
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ownedWorkspaces Workspace[]       @relation("WorkspaceOwner")
+  memberships     WorkspaceMember[]
+  documents       Document[]        @relation("DocumentCreator")
+  aiEdits         AIEdit[]          @relation("AIEditRequester")
+}
+
+model Workspace {
+  id          String   @id @default(uuid())
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner     User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members   WorkspaceMember[]
+  documents Document[]
+
+  @@index([ownerId])
+}
+
+model WorkspaceMember {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String
+  role        Role     @default(VIEWER)
+  joinedAt    DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Document {
+  id          String   @id @default(uuid())
+  title       String   @db.VarChar(200)
+  workspaceId String
+  createdBy   String
+  // Monotonic version, incremented every time a Yjs snapshot is persisted.
+  version     Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator   User               @relation("DocumentCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  snapshots DocumentSnapshot[]
+  aiEdits   AIEdit[]
+
+  @@index([workspaceId, updatedAt])
+  @@index([createdBy])
+}
+
+model DocumentSnapshot {
+  id           String   @id @default(uuid())
+  documentId   String
+  // Yjs document encoded with Y.encodeStateAsUpdate (full CRDT state, incl. item ids).
+  snapshotData Bytes
+  version      Int
+  createdAt    DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, version])
+  @@index([documentId, createdAt])
+}
+
+model AIEdit {
+  id                String       @id @default(uuid())
+  documentId        String
+  requestedBy       String
+  sectionIdentifier String       @db.VarChar(100)
+  instruction       String       @db.VarChar(1000)
+  // JSON: [{ id, type, text }] — the BASE version of each text block of the section,
+  // keyed by the stable Yjs item id of the block so it can be found after concurrent edits.
+  originalContent   String
+  // JSON: [string] — AI revision, one entry per base block.
+  proposedContent   String?
+  // Document version (snapshot counter) when the AI started.
+  baseVersion       Int
+  // Yjs state vector when the AI started (lets us tell if humans edited meanwhile).
+  baseStateVector   Bytes?
+  status            AIEditStatus @default(PENDING)
+  provider          String?      @db.VarChar(60)
+  model             String?      @db.VarChar(120)
+  // JSON: result of the three-way merge (per-block decisions) when analysed / applied.
+  mergeReport       Json?
+  error             String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  resolvedAt        DateTime?
+
+  document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  requester User     @relation("AIEditRequester", fields: [requestedBy], references: [id], onDelete: Cascade)
+
+  @@index([documentId, createdAt])
+  @@index([requestedBy])
+}
